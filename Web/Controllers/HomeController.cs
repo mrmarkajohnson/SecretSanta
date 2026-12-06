@@ -15,6 +15,7 @@ public sealed class HomeController : BaseController
     {
     }
 
+    [ResponseCache(NoStore = true)] // avoid caching so it always updates, and logged-in users always get the signed-in version
     public async Task<IActionResult> Index(string? successMessage = null, string? invitationId = null)
     {
         var model = Mapper.Map<HomePageVm>(HomeModel);
