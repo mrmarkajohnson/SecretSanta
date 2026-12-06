@@ -1,10 +1,12 @@
 IMMEDIATE
+* More unit tests
 * Bug reporting - report issue when not logged in?
 * Allow viewing previous years
 * Show 'Automated' status on messages sent as Santa, e.g. next to 'Sent' (date)
 * Show invitations sent to e-mails when in edit mode?
 * Allow invitations to be archived (rescinded) from _GiftingGroupMembersGrid
 * Add reporting abuse
+* Link to healthchecks for system admins
 
 ACCEPTING INVITATIONS
 * Allow a preview before registering?
@@ -44,6 +46,7 @@ Add user postal and e-mail address functionality for sending and receiving gifts
 Allow users to choose one other person they don't want to exchange gifts with
 
 MESSAGES
+* When the message is to your gift recipient, show their name (when the page loads if from the year page, or when chosen)
 * Allow users to mark messages as important when sending
 * Allow archiving read (received) messages
 * Allow marking as read and archiving from the list

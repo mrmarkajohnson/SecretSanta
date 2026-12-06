@@ -109,6 +109,17 @@ public sealed class HomeController : BaseController
         return View(model);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> MessageGiftRecipient(int giftingGroupKey, int? calendarYear)
+    {
+        WriteMessageVm model = await GetSendMessageModel(giftingGroupKey);
+        model.CalendarYear = calendarYear ?? CurrentYear;
+        model.RecipientType = MessageRecipientType.GiftRecipient;
+
+        model.ReturnUrl = Url.Action(nameof(SentMessages));
+        return View(nameof(WriteMessage), model);
+    }
+
     private async Task<WriteMessageVm> GetSendMessageModel(int? giftingGroupKey)
     {
         var model = new WriteMessageVm
