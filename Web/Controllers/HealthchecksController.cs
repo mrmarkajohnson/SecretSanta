@@ -99,11 +99,11 @@ public sealed class HealthchecksController : BaseController
         try
         {
             string? defaultConnection = _configuration.GetConnectionString("DefaultConnection");
-            model.DefaultConnection = UseServerDisplayName(defaultConnection);
+            model.DefaultConnection = UseDatabaseServerDisplayName(defaultConnection);
 
             var connectionStringBuilder = new SqlConnectionStringBuilder(defaultConnection);
             string connectionString = _configuration.GetConnectionString(connectionStringBuilder);
-            connectionString = UseServerDisplayName(connectionString);
+            connectionString = UseDatabaseServerDisplayName(connectionString);
 
             if (userID.IsNotEmpty() && userID != _notFound && password.IsNotEmpty() && password != _notFound)
             {
@@ -124,7 +124,7 @@ public sealed class HealthchecksController : BaseController
         }
     }
 
-    private string UseServerDisplayName(string? connectionString)
+    private string UseDatabaseServerDisplayName(string? connectionString)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -157,29 +157,48 @@ public sealed class HealthchecksController : BaseController
             return string.Empty;
         }
 
-        int serverPosition = connectionString.IndexOf(firstOption, StringComparison.InvariantCultureIgnoreCase);
+        int position = GetPositionInConnectionString(connectionString, firstOption, secondOption, out string foundString);
 
-        if (serverPosition < 0)
+        if (position < 0)
         {
-            serverPosition = connectionString.IndexOf(secondOption, StringComparison.InvariantCultureIgnoreCase);
+            return string.Empty;
         }
 
-        if (serverPosition < 0)
-        {
-            return "";
-        }
-
-        int nextSemicolon = connectionString.IndexOf(";", serverPosition, StringComparison.InvariantCultureIgnoreCase);
+        int nextSemicolon = connectionString.IndexOf(";", position);
 
         if (nextSemicolon < 0)
         {
-            return "";
+            return string.Empty;
         }
 
-        string serverPart = connectionString[serverPosition..nextSemicolon];
-        serverPart = serverPart.Replace(firstOption, string.Empty).Replace(secondOption, string.Empty);
+        string stringPart = connectionString[position..nextSemicolon];
+        stringPart = stringPart.Replace(foundString, string.Empty);
 
-        return serverPart;
+        return stringPart;
+    }
+
+    private static int GetPositionInConnectionString(string connectionString, string firstOption, string secondOption, out string foundString)
+    {
+        foundString = string.Empty;
+        string[] possibleValues = [firstOption, firstOption.ToLower(), secondOption, secondOption.ToLower()];
+        int foundPosition = -1;
+
+        foreach (string value in possibleValues)
+        {
+            foundPosition = connectionString.IndexOf(value);
+
+            if (foundPosition < 0)
+            {
+                continue;
+            }
+            else
+            {
+                foundString = value;
+                break;
+            }
+        }
+
+        return foundPosition;
     }
 
     private void AddMailUserId(HealthChecksVm model)
