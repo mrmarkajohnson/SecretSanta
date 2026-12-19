@@ -8,6 +8,7 @@ using Global.Abstractions.Areas.Account;
 using Global.Extensions.Exceptions;
 using Global.Settings;
 using Microsoft.Data.SqlClient;
+using static Global.Settings.HealthcheckSettings;
 
 namespace Web.Controllers;
 
@@ -55,7 +56,7 @@ public sealed class HealthchecksController : BaseController
 
     private void AddServer(HealthChecksVm model)
     {
-        model.Server = GetConfigurationItem(ConfigurationSettings.DatabaseServer);
+        model.Server = GetConfigurationItem(ConfigurationSettings.DatabaseServer, DisplayType.NonLetters);
     }
 
     private string AddDatabaseUserID(HealthChecksVm model)
@@ -78,7 +79,7 @@ public sealed class HealthchecksController : BaseController
         try
         {
             string password = GetConfigurationItem(ConfigurationSettings.DatabasePassword);
-            model.SafeDatabasePassword = GetDisplayValue(password);
+            model.SafeDatabasePassword = GetDisplayValue(password, DisplayType.ExtraSafe);
             return password; // return the original 'unsafe' value, so we can replace it later in the connection string
         }
         catch (Exception ex)
@@ -97,10 +98,12 @@ public sealed class HealthchecksController : BaseController
     {
         try
         {
-            model.DefaultConnection = _configuration.GetConnectionString("DefaultConnection");
+            string? defaultConnection = _configuration.GetConnectionString("DefaultConnection");
+            model.DefaultConnection = UseServerDisplayName(defaultConnection);
 
-            var connectionStringBuilder = new SqlConnectionStringBuilder(model.DefaultConnection);
+            var connectionStringBuilder = new SqlConnectionStringBuilder(defaultConnection);
             string connectionString = _configuration.GetConnectionString(connectionStringBuilder);
+            connectionString = UseServerDisplayName(connectionString);
 
             if (userID.IsNotEmpty() && userID != _notFound && password.IsNotEmpty() && password != _notFound)
             {
@@ -121,6 +124,64 @@ public sealed class HealthchecksController : BaseController
         }
     }
 
+    private string UseServerDisplayName(string? connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return string.Empty;
+        }
+        
+        string serverPart = GetServerPart(connectionString);
+        connectionString = connectionString.Replace(serverPart, GetDisplayValue(serverPart, DisplayType.NonLetters));
+
+        string databasePart = GetDatabasePart(connectionString);
+        connectionString = connectionString.Replace(databasePart, GetDisplayValue(serverPart, DisplayType.NonLetters));
+
+        return connectionString;
+    }
+
+    private string GetServerPart(string? connectionString)
+    {
+        return GetConnectionStringPart(connectionString, "Server=", "Data Source=");
+    }
+
+    private string GetDatabasePart(string? connectionString)
+    {
+        return GetConnectionStringPart(connectionString, "Database=", "Initial Catalog=");
+    }
+
+    private static string GetConnectionStringPart(string? connectionString, string firstOption, string secondOption)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return string.Empty;
+        }
+
+        int serverPosition = connectionString.IndexOf(firstOption, StringComparison.InvariantCultureIgnoreCase);
+
+        if (serverPosition < 0)
+        {
+            serverPosition = connectionString.IndexOf(secondOption, StringComparison.InvariantCultureIgnoreCase);
+        }
+
+        if (serverPosition < 0)
+        {
+            return "";
+        }
+
+        int nextSemicolon = connectionString.IndexOf(";", serverPosition, StringComparison.InvariantCultureIgnoreCase);
+
+        if (nextSemicolon < 0)
+        {
+            return "";
+        }
+
+        string serverPart = connectionString[serverPosition..nextSemicolon];
+        serverPart = serverPart.Replace(firstOption, string.Empty).Replace(secondOption, string.Empty);
+
+        return serverPart;
+    }
+
     private void AddMailUserId(HealthChecksVm model)
     {
         model.SafeMailUserID = GetSafeConfigurationItem(ConfigurationSettings.EmailUserName);
@@ -128,7 +189,7 @@ public sealed class HealthchecksController : BaseController
 
     private void AddMailPassword(HealthChecksVm model)
     {
-        model.SafeMailPassword = GetSafeConfigurationItem(ConfigurationSettings.EmailPassword);
+        model.SafeMailPassword = GetSafeConfigurationItem(ConfigurationSettings.EmailPassword, true);
     }
 
     private void AddMailFrom(HealthChecksVm model)
@@ -138,7 +199,7 @@ public sealed class HealthchecksController : BaseController
 
     private void AddSmtpHost(HealthChecksVm model)
     {
-        model.SmtpHost = GetConfigurationItem(ConfigurationSettings.EmailHost);
+        model.SmtpHost = GetConfigurationItem(ConfigurationSettings.EmailHost, DisplayType.NonLetters);
     }
 
     private void AddSmtpPort(HealthChecksVm model)
@@ -151,17 +212,18 @@ public sealed class HealthchecksController : BaseController
         model.SafeTestMailAddress = GetSafeConfigurationItem(ConfigurationSettings.EmailTestAddress);
     }
 
-    private string GetSafeConfigurationItem(string configurationName)
+    private string GetSafeConfigurationItem(string configurationName, bool extraSafe = false)
     {
-        return GetConfigurationItem(configurationName, true);
+        var displayType = extraSafe ? DisplayType.ExtraSafe : DisplayType.Safe;
+        return GetConfigurationItem(configurationName, displayType);
     }
 
-    private string GetConfigurationItem(string configurationName, bool makeSafe = false)
+    private string GetConfigurationItem(string configurationName, DisplayType displayType = DisplayType.Full)
     {
         try
         {
             string? value = _configuration[configurationName];
-            return GetDisplayValue(value, makeSafe);
+            return GetDisplayValue(value, displayType);
         }
         catch (Exception ex)
         {
@@ -169,16 +231,27 @@ public sealed class HealthchecksController : BaseController
         }
     }
 
-    private string GetDisplayValue(string? value, bool makeSafe = true)
+    private string GetDisplayValue(string? value, DisplayType displayType = DisplayType.Safe)
     {
         if (value.IsNotEmpty() && value != _notFound)
         {
-            return makeSafe
-                ? value.First() + "****" + value.Last()
-                : value;
+            return displayType switch
+            {
+                DisplayType.Full => value,
+                DisplayType.Safe => GetSafeValue(value),
+                DisplayType.ExtraSafe => GetSafeValue(value, true),
+                DisplayType.NonLetters => value.First() + value[1..^1].RemoveLetters() + value.Last(),
+                _ => GetSafeValue(value)
+            };
         }
 
         return _notFound;
+    }
+
+    private static string GetSafeValue(string value, bool extraSafe = false)
+    {
+        return (extraSafe ? "*" : value.First()) 
+            + "*******" + value.Last();
     }
 
     private async Task AddQueryResult(HealthChecksVm model)

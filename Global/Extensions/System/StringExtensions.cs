@@ -129,4 +129,9 @@ public static class StringExtensions
             return text;
         }            
     }
+
+    public static string RemoveLetters(this string text)
+    {
+        return Regex.Replace(text, "[A-Za-z]", "*");
+    }
 }
