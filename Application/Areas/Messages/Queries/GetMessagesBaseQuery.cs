@@ -219,8 +219,9 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
         object parameters = new { CurrentSantaUserKey = dbCurrentSantaUser.SantaUserKey, UserKeysForVisibleEmail = dbCurrentSantaUser.UserKeysForVisibleEmail() };
 
         return dbCurrentSantaUser.SentMessages
+            .AsNoTracking()
             .Where(MessageExpressions.IsActive())
-            .Where(x => x.RecipientType is not MessageRecipientType.PotentialPartner or MessageRecipientType.SingleNonGroupMember)
+            .Where(x => !x.ShowAsFromSanta || x.CanReply)
             .OrderByDescending(x => x.DateCreated)
             .AsQueryable()
             .ProjectTo<T>(Mapper.ConfigurationProvider, parameters);

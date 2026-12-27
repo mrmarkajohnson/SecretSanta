@@ -20,5 +20,9 @@ public abstract class MessageBaseEntity : ArchivableBaseEntity, IMessageEntity
     public required string MessageText { get; set; }
 
     public bool Important { get; set; }
+
+    /// <summary>
+    /// Allow replies - when false, this is also not shows in the sender's sent messages
+    /// </summary>
     public bool CanReply { get; set; }
 }
