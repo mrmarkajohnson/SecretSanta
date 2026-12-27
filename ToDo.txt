@@ -1,9 +1,11 @@
 IMMEDIATE
 * More unit tests
+* Make all queries use WithNoTracking
+* Show a warning when adding a suggestion if close to timing out
+* Show quick links to the current year for groups
 * Bug reporting - report issue when not logged in?
 * Allow viewing previous years
-* Show 'Automated' status on messages sent as Santa, e.g. next to 'Sent' (date)
-* Show invitations sent to e-mails when in edit mode?
+* Show invitations sent to e-mails on the group page (when in group edit mode)
 * Allow invitations to be archived (rescinded) from _GiftingGroupMembersGrid
 * Add reporting abuse
 * Link to healthchecks for system admins
