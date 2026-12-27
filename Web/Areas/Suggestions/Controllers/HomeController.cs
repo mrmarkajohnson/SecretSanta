@@ -42,6 +42,7 @@ public sealed class HomeController : BaseController
         var suggestion = await Send(new ManageSuggestionQuery(null, giftingGroupKey));
         var model = Mapper.Map<ManageSuggestionVm>(suggestion);
         model.Priority = 3;
+        model.ReturnUrl = Url.Action(nameof(Index));
 
         if (model.YearGroupUserLinks.Count == 1)
             model.YearGroupUserLinks[0].ApplyToGroup = true;
