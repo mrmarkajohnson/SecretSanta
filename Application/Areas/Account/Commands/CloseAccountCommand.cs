@@ -33,6 +33,12 @@ public class CloseAccountCommand : BaseCommand<string>
         dbCurrentUser.UserName = EncryptionHelper.OneWayEncrypt("PreviousUser", dbCurrentUser, false);
         dbCurrentUser.PreferredNameType = IdentitySettings.PreferredNameOption.Forename;
         dbCurrentUser.PreferredFirstName = null;
+
+        if (dbCurrentUser.SantaUser != null)
+        {
+            dbCurrentUser.SantaUser.DateArchived ??= now;
+        }
+
         dbCurrentUser.AuditTrail.Clear();
 
         ClearSecurityQuestions(dbCurrentUser);
@@ -57,9 +63,10 @@ public class CloseAccountCommand : BaseCommand<string>
         {
             foreach (var dbGroupLink in dbCurrentUser.SantaUser.GiftingGroupLinks.ToList())
             {
-                dbGroupLink.DateArchived = now;
+                dbGroupLink.DateArchived ??= now;
 
                 var dbActiveYears = dbGroupLink.GiftingGroup.Years
+                    .Where(GroupYearExpressions.IsActive(false))
                     .Where(x => x.CalendarYear >= GlobalSettings.CurrentYear)
                     .ToList();
 

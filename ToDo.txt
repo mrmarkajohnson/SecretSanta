@@ -1,21 +1,22 @@
 IMMEDIATE
+* More unit tests
+* Make all queries use WithNoTracking
+* Show a warning when adding a suggestion if close to timing out
+* Show quick links to the current year for groups
 * Bug reporting - report issue when not logged in?
 * Allow viewing previous years
-* Show 'Automated' status on messages sent as Santa, e.g. next to 'Sent' (date)
-* Show invitations sent to e-mails when in edit mode?
+* Show invitations sent to e-mails on the group page (when in group edit mode)
 * Allow invitations to be archived (rescinded) from _GiftingGroupMembersGrid
 * Add reporting abuse
+* Link to healthchecks for system admins
 
 ACCEPTING INVITATIONS
 * Allow a preview before registering?
 
 GENERAL
-* Show a 'Shortcuts' section for suggested actions at the top e.g. if someone hasn't yet joined a group, needs to add suggestions, etc.
 Handle index pages etc. in bundles/routing
-Create shared 'IsActive' predicates for IDeletableEntity and IArchiveableEntity
 Add back buttons to relevant pages?
 Add more auditing and make audit trails visible
-Ensure all deletions and archives are handled
 Add middle names (or initials?) to UserDisplayName only when the list has more than one with the same name 
 	(or replace it with a boolean to display middle names, and use DisplayName() based on that)
 Log unhandled exceptions from GlobalRequestProcessor into a database table
@@ -34,7 +35,6 @@ GIFTING GROUPS
 Show an 'i' symbol that has the group description etc. (and whether the user is an admin) next to group names, e.g. in case of duplicate names?
 Allow updating the currency for the current year, if the group currency has changed
 Set a deadline/target for members to be in/out and recipients chosen (after which, users can't declare themselves in or out)
-Tidy up available locations and currencies - add missing countries
 Close (archive) a group?
 
 RELATIONSHIPS
@@ -48,18 +48,17 @@ Add user postal and e-mail address functionality for sending and receiving gifts
 Allow users to choose one other person they don't want to exchange gifts with
 
 MESSAGES
+* When the message is to your gift recipient, show their name (when the page loads if from the year page, or when chosen)
 * Allow users to mark messages as important when sending
-* Show the sender's name when replying, and when viewing replies (done??)
-* Show actual recipients when viewing, from an 'i' symbol, except when it's the gifter/recipient (or it's obvious)
 * Allow archiving read (received) messages
 * Allow marking as read and archiving from the list
 Save draft?
 Use the modal version for writing messages from the index or sent pages?
 Add other standard messages e.g. 
-- SetupGiftingGroupYearCommand to group members if limit (or currency?) changes - important
-- password commands when password changes - important
-- ReviewJoinerApplicationCommand to other group admins (not the approver)? - non-important
-- ParticipateInYearCommand if in/out status changes? - non-important (unless recipients already chosen - shouldn't happen)
+- from SetupGiftingGroupYearCommand to group members if limit (or currency?) changes - important
+- from password commands when password changes - important
+- from ReviewJoinerApplicationCommand to other group admins (not the approver)? - non-important
+- from ParticipateInYearCommand if in/out status changes? - non-important (unless recipients already chosen - shouldn't happen)
 Add automatic message options, e.g.
 - reply to suggestions
 - message group admin

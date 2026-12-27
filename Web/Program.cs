@@ -44,7 +44,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     // Cookie settings
     options.Cookie.HttpOnly = true;
-    options.ExpireTimeSpan = TimeSpan.FromMinutes(20);
+    options.ExpireTimeSpan = GlobalSettings.IdleTimeout;
 
     options.LoginPath = "/Account/Home/Login";
     options.AccessDeniedPath = "/Account/Home/AccessDenied";

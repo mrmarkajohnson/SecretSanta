@@ -31,6 +31,7 @@ internal class CalculateGiversAndReceiversQuery : BaseQuery<List<GiverAndReceive
         List<int> participatingMemberKeys = _participatingMembers.Select(y => y.SantaUserKey).ToList();
 
         List<Santa_YearGroupUser> _activeCombinationsInOtherGroups = DbContext.Santa_YearGroupUsers
+            .Where(YearGroupUserExpressions.IsActive(true))
             .Where(x => x.RecipientSantaUserKey != null)
             .Where(x => x.GiftingGroupYearKey == _dbGiftingGroupYear.GiftingGroupYearKey)
             .Where(x => x.GiftingGroupYear.GiftingGroupKey != _dbGiftingGroupYear.GiftingGroupKey)
@@ -83,11 +84,13 @@ internal class CalculateGiversAndReceiversQuery : BaseQuery<List<GiverAndReceive
     private void SetPossibleCombinations(int previousYears) // TODO: Keep a count of previousYearParticipants, and if it doesn't change, stop 
     {
         var previousParticipants = _dbGiftingGroup.Years
+            .Where(GroupYearExpressions.IsActive(true))
             .Where(x => x.CalendarYear < _dbGiftingGroupYear.CalendarYear)
             .Where(x => x.CalendarYear >= _dbGiftingGroupYear.CalendarYear - previousYears)
             .SelectMany(y => y.Users)
-            .Where(z => z.Included == true)
-            .ToList();
+                .Where(YearGroupUserExpressions.IsActive(true))
+                .Where(z => z.Included == true)
+                .ToList();
 
         foreach (Santa_YearGroupUser member in _participatingMembers)
         {
@@ -140,14 +143,17 @@ internal class CalculateGiversAndReceiversQuery : BaseQuery<List<GiverAndReceive
     private List<int> GetPartnerSantaUserKeys(Santa_YearGroupUser member)
     {
         var allActivePartnerLinks = DbContext.Santa_PartnerLinks
-            .Where(p => !p.ExchangeGifts && p.DateDeleted == null && p.DateArchived == null);
+            .Where(p => !p.ExchangeGifts)
+            .Where(PartnerLinkExpressions.IsActive(false));
 
         var suggestingPartnerSantaUserKeys = allActivePartnerLinks
             .Where(p => p.SuggestedBySantaUserKey == member.SantaUserKey)
+            .Where(PartnerLinkExpressions.ConfirmingUserIsActive())
             .Select(p => p.ConfirmingSantaUserKey).ToList(); // relationships where this member 'suggested' the partnership
 
         var confirmedPartnerSantaUserKeys = allActivePartnerLinks
             .Where(p => p.ConfirmingSantaUserKey == member.SantaUserKey)
+            .Where(PartnerLinkExpressions.SuggestingUserIsActive())
             .Select(p => p.SuggestedBySantaUserKey).ToList(); // relationships where this member 'confirmed' the partnership
 
         List<int> partnerSantaUserKeys = suggestingPartnerSantaUserKeys.Union(confirmedPartnerSantaUserKeys).ToList();

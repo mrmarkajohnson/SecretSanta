@@ -31,7 +31,9 @@ public sealed class GetGiftingGroupMembersQuery : GiftingGroupBaseQuery<IQueryab
             : await GetGiftingGroupUserLink(_giftingGroupKey, false);
         
         Santa_GiftingGroup? dbGiftingGroup = _memberListType == OtherGroupMembersType.ReviewInvitation
-            ? DbContext.Santa_GiftingGroups.FirstOrDefault(x => x.GiftingGroupKey == _giftingGroupKey)
+            ? DbContext.Santa_GiftingGroups
+                .Where(GroupExpressions.IsActive())
+                .FirstOrDefault(x => x.GiftingGroupKey == _giftingGroupKey)
             : dbGiftingGroupLink?.GiftingGroup;
 
         if (dbGiftingGroup == null)
@@ -42,7 +44,7 @@ public sealed class GetGiftingGroupMembersQuery : GiftingGroupBaseQuery<IQueryab
         IList<int> userKeysForVisibleEmail = [];
 
         IEnumerable<Santa_GiftingGroupUser> groupMembers = dbGiftingGroup.Members
-            .Where(x => x.DateDeleted == null && x.DateArchived == null);
+            .Where(GroupUserExpressions.IsActive(false));
         
         if (SignedIn())
         {
@@ -79,7 +81,8 @@ public sealed class GetGiftingGroupMembersQuery : GiftingGroupBaseQuery<IQueryab
         List<int> santaUserKeys = result.Select(x => x.SantaUserKey).ToList();
 
         var invitees = dbGiftingGroup.Invitations
-            .Where(x => x.DateArchived == null)
+            .Where(GroupInvitationExpressions.IsActive(false))
+            .Where(x => x.ToSantaUser != null && x.ToSantaUser.DateArchived == null)
             .Where(x => x.ToSantaUserKey != null && !santaUserKeys.Contains(x.ToSantaUserKey.Value))
             .AsQueryable()
             .ProjectTo<IGroupMember>(Mapper.ConfigurationProvider, parameters)
@@ -88,7 +91,8 @@ public sealed class GetGiftingGroupMembersQuery : GiftingGroupBaseQuery<IQueryab
         result.AddRange(invitees);
 
         var applicants = dbGiftingGroup.MemberApplications
-            .Where(x => x.DateArchived == null && x.DateDeleted == null && x.Accepted == null)
+            .Where(GroupApplicationExpressions.IsActive(false))
+            .Where(x => x.Accepted == null)
             .Where(x => !santaUserKeys.Contains(x.SantaUserKey))
             .AsQueryable()
             .ProjectTo<IGroupMember>(Mapper.ConfigurationProvider, parameters)

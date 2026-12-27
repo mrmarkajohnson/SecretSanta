@@ -2,11 +2,10 @@
 using Global.Abstractions.Areas.GiftingGroup;
 using Global.Settings;
 using Global.Validation;
-using System.Globalization;
 
 namespace Data.Entities.Santa;
 
-public class Santa_GiftingGroup : DeletableBaseEntity, IDeletableEntity, IGiftingGroup,
+public class Santa_GiftingGroup : ArchivableBaseEntity, IGiftingGroup,
     IAuditableEntity<Santa_GiftingGroup_Audit, Santa_GiftingGroup_AuditChange>
 {
     public Santa_GiftingGroup()
@@ -47,9 +46,9 @@ public class Santa_GiftingGroup : DeletableBaseEntity, IDeletableEntity, IGiftin
     public virtual ICollection<Santa_GiftingGroup_Audit> AuditTrail { get; set; }
     public virtual ICollection<Santa_Invitation> Invitations { get; internal set; }
 
-    public CultureInfo? GetCultureInfo() => GlobalSettings.AvailableCultures.FirstOrDefault(x => x.Name == CultureInfo);
-    public string GetCurrencyCode() => CurrencyCodeOverride ?? GetCultureInfo()?.CultureLocation()?.CurrencyString ?? "GBP";
-    public string GetCurrencySymbol() => CurrencySymbolOverride ?? GetCultureInfo()?.CultureLocation()?.CurrencySymbol ?? "£";
+    public LocationSelectable? GetLocation() => GlobalSettings.Locations.FirstOrDefault(x => x.Name == CultureInfo);
+    public string GetCurrencyCode() => CurrencyCodeOverride ?? GetLocation()?.CurrencyString ?? "GBP";
+    public string GetCurrencySymbol() => CurrencySymbolOverride ?? GetLocation()?.CurrencySymbol ?? "£";
 
     public void AddAuditEntry(IAuditBase auditTrail, IList<IAuditBaseChange> changes)
     {
@@ -58,10 +57,11 @@ public class Santa_GiftingGroup : DeletableBaseEntity, IDeletableEntity, IGiftin
 
     public Santa_User? Recipient(int santaUserKey, int calendarYear)
     {
-        return Years.Where(x => x.CalendarYear == calendarYear)
+        return Years
+            .Where(GroupYearExpressions.IsActive(false))
+            .Where(x => x.CalendarYear == calendarYear)
             .SelectMany(y => y.Users.Where(u => u.SantaUserKey == santaUserKey && u.RecipientSantaUserKey > 0))
-            .FirstOrDefault()?
-            .SantaUser;
+                .FirstOrDefault()?.SantaUser;
     }
 
     public IEnumerable<Santa_User> GroupAdministrators()
@@ -76,9 +76,16 @@ public class Santa_GiftingGroup : DeletableBaseEntity, IDeletableEntity, IGiftin
 
     public IEnumerable<Santa_GiftingGroupUser> ActiveMembers(DateTime? archivedAfter = null)
     {
-        return Members.Where(x => x.DateDeleted == null 
-                && (x.DateArchived == null || (archivedAfter != null && x.DateArchived > archivedAfter)))
-            .Where(x => x.SantaUser.DateDeleted == null && x.SantaUser.DateArchived == null);
+        if (archivedAfter == null)
+        {
+            return Members.Where(GroupUserExpressions.IsActive(false));
+        }
+        else
+        {
+            return Members
+                .Where(x => x.DateArchived == null || x.DateArchived > archivedAfter)
+                .Where(x => x.SantaUser.DateArchived == null);
+        }
     }
 
     public int CurrentYear()

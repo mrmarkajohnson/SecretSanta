@@ -19,19 +19,23 @@ public sealed class ReviewJoinerApplicationCommand<TItem> : GiftingGroupBaseComm
         Santa_User dbCurrentSantaUser = GetCurrentSantaUser(s => s.GiftingGroupLinks);
 
         var dbApplication = dbCurrentSantaUser.GiftingGroupLinks
-            .Where(x => x.DateDeleted == null && x.GiftingGroup != null && x.GiftingGroup.DateDeleted == null && x.GroupAdmin)
+            .Where(GroupUserExpressions.IsActive(true))
+            .Where(x => x.GroupAdmin)
             .Select(x => x.GiftingGroup)
-            .SelectMany(x => x.MemberApplications)
-            .Where(x => x.DateArchived == null && x.DateDeleted == null)
-            .FirstOrDefault(x => x.GroupApplicationKey == Item.GroupApplicationKey);
+                .SelectMany(x => x.MemberApplications)
+                    .Where(GroupApplicationExpressions.IsActive(false))
+                    .FirstOrDefault(x => x.GroupApplicationKey == Item.GroupApplicationKey);
 
-        if (dbApplication == null)
+        if (dbApplication == null) // then check if it exists but the user doesn't have admin access
         {
-            dbApplication = DbContext.Santa_GiftingGroupApplications.FirstOrDefault(x => x.GroupApplicationKey == Item.GroupApplicationKey);
+            dbApplication = DbContext.Santa_GiftingGroupApplications
+                .Where(GroupApplicationExpressions.IsActive(true))
+                .FirstOrDefault(x => x.GroupApplicationKey == Item.GroupApplicationKey);
 
-            if (dbApplication != null && dbApplication.GiftingGroup.DateDeleted == null)
+            if (dbApplication != null)
             {
                 var dbLinks = dbCurrentSantaUser.GiftingGroupLinks
+                    .Where(GroupUserExpressions.IsActive(true))
                     .Where(x => x.GiftingGroupKey == dbApplication.GiftingGroupKey && x.GroupAdmin)
                     .ToList();
 

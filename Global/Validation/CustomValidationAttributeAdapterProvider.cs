@@ -8,11 +8,11 @@ public sealed class CustomValidationAttributeAdapterProvider
 {
     public CustomValidationAttributeAdapterProvider() { }
 
-    IAttributeAdapter IValidationAttributeAdapterProvider.GetAttributeAdapter(
+    IAttributeAdapter? IValidationAttributeAdapterProvider.GetAttributeAdapter(
         ValidationAttribute attribute,
         IStringLocalizer? stringLocalizer)
     {
-        IAttributeAdapter adapter = base.GetAttributeAdapter(attribute, stringLocalizer);
+        IAttributeAdapter? adapter = base.GetAttributeAdapter(attribute, stringLocalizer);
 
         var attributeType = attribute.GetType();
 

@@ -14,8 +14,7 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
     protected Santa_Message GetOriginalMessage(int messageKey, Santa_User dbSantaUser, bool getFirstMessageIfSent, bool checkReplySecurity)
     {
         Santa_Message? dbOriginalMessage = DbContext.Santa_Messages
-            .Where(x => x.MessageKey == messageKey)
-            .FirstOrDefault();
+            .FirstOrDefault(x => x.MessageKey == messageKey);
 
         if (dbOriginalMessage != null)
         {
@@ -26,7 +25,7 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
                 if (getFirstMessageIfSent)
                 {
                     if (dbOriginalMessage.OriginalMessage != null && dbOriginalMessage.OriginalMessage.SenderKey != dbSantaUser.SantaUserKey)
-                        return dbOriginalMessage;
+                        return dbOriginalMessage.OriginalMessage;
 
                     if (dbOriginalMessage.ReplyToMessage != null && dbOriginalMessage.ReplyToMessage.SenderKey != dbSantaUser.SantaUserKey)
                         return dbOriginalMessage.ReplyToMessage;
@@ -67,9 +66,11 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
     protected IEnumerable<Santa_Message> IndirectMessages(Santa_User dbSantaUser)
     {
         return dbSantaUser.GiftingGroupYears
+            .Where(YearGroupUserExpressions.IsActive(false))
             .SelectMany(x => x.GiftingGroupYear.Messages)
-            .ToList()
-            .Where(y => IsIndirectRecipient(dbSantaUser, y));
+                .Where(MessageExpressions.IsActive())
+                .ToList() // enables using a method
+                .Where(y => IsIndirectRecipient(dbSantaUser, y));
     }
 
     protected bool IsIndirectRecipient(Santa_User dbSantaUser, Santa_Message dbOriginalMessage)
@@ -82,11 +83,11 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
     #region Possible recipients
 
     protected IList<Santa_User> GetPossibleRecipients(Santa_GiftingGroupYear? dbGiftingGroupYear, Santa_User dbSender,
-        int? replyToMessageKey, MessageRecipientType recipientType, bool fromSanta, int? specificSantaUserKey, bool checkReplySecurity)
+        int? replyToMessageKey, MessageRecipientType recipientType, bool fromSanta, int? firstRecipientKey, bool checkReplySecurity)
     {
         IEnumerable<Santa_User> dbPossibleRecipients = recipientType switch // may include the current user, who is removed below
         {
-            MessageRecipientType.SystemAdmins 
+            MessageRecipientType.SystemAdmins
                 => GetSystemAdmins(dbSender),
             MessageRecipientType.GroupAdmins
                 => GetGroupAdmins(dbSender, dbGiftingGroupYear),
@@ -105,15 +106,15 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
             MessageRecipientType.PotentialPartner
                 => [], // should be handled elsewhere
             MessageRecipientType.SingleGroupMember
-                => GetSpecificGroupMember(dbSender, specificSantaUserKey, dbGiftingGroupYear),
+                => GetSpecificGroupMember(dbSender, firstRecipientKey, dbGiftingGroupYear),
             MessageRecipientType.SingleNonGroupMember
-                => GetSpecificNonGroupMember(specificSantaUserKey),
+                => GetSpecificNonGroupMember(firstRecipientKey),
             _ => []
         };
 
         IList<Santa_User> dbRecipients = dbPossibleRecipients
-            .Where(x => x.SantaUserKey != dbSender.SantaUserKey)
-            .Where(x => x.DateArchived == null && x.DateDeleted == null)
+            .Where(SantaUserExpressions.IsActive())
+            .Where(x => x.SantaUserKey != dbSender.SantaUserKey)            
             .ToList();
 
         return dbRecipients;
@@ -127,7 +128,9 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
 
     private IEnumerable<Santa_User> GetSystemAdmins(Santa_User dbSender)
     {
-        return DbContext.Santa_Users.Where(x => x.SantaUserKey != dbSender.SantaUserKey && x.GlobalUser.SystemAdmin);
+        return DbContext.Santa_Users
+            .Where(SantaUserExpressions.IsActive())
+            .Where(x => x.SantaUserKey != dbSender.SantaUserKey && x.GlobalUser.SystemAdmin);
     }
 
     private static IEnumerable<Santa_User> GetGroupAdmins(Santa_User dbSender, Santa_GiftingGroupYear? dbGiftingGroupYear)
@@ -146,7 +149,7 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
         return GetParticipants(dbGiftingGroupYear)
             .Where(x => x.SantaUserKey == dbSender.SantaUserKey)
             .Where(x => x.RecipientSantaUser != null)
-            .Select(x => x.RecipientSantaUser);
+            .Select(x => x.RecipientSantaUser!);
     }
 
     private static IEnumerable<Santa_User> GetGifter(Santa_User dbSender, Santa_GiftingGroupYear? dbGiftingGroupYear, bool fromSanta)
@@ -177,7 +180,9 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
     private IEnumerable<Santa_User> GetOriginalRecipients(int? replyToMessageKey, Santa_User dbSantaUser, bool checkReplySecurity)
     {
         return GetOriginalMessage(replyToMessageKey ?? 0, dbSantaUser, false, checkReplySecurity)
-            .Recipients.Select(x => x.RecipientSantaUser);
+            .Recipients
+            .Where(MessageRecipientExpressions.IsActive())
+            .Select(x => x.RecipientSantaUser);
     }
 
     private static IEnumerable<Santa_User> GetGroupMembers(Santa_User dbSender, Santa_GiftingGroupYear? dbGiftingGroupYear)
@@ -204,25 +209,40 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
     protected static IEnumerable<Santa_Message> GetAllGroupMessages(Santa_User dbSantaUser)
     {
         return dbSantaUser.GiftingGroupYears
-            .SelectMany(x => x.GiftingGroupYear.Messages);
+            .Where(YearGroupUserExpressions.IsActive(false))
+            .SelectMany(x => x.GiftingGroupYear.Messages)
+                .Where(MessageExpressions.IsActive());
     }
 
-    protected IQueryable<T> GetSentMessages<T>(Santa_User dbSantaUser)
+    protected IQueryable<T> GetSentMessages<T>(Santa_User dbCurrentSantaUser)
     {
-        return dbSantaUser.SentMessages
-            .Where(x => x.RecipientType is not MessageRecipientType.PotentialPartner or MessageRecipientType.SingleNonGroupMember)
+        object parameters = new { CurrentSantaUserKey = dbCurrentSantaUser.SantaUserKey, UserKeysForVisibleEmail = dbCurrentSantaUser.UserKeysForVisibleEmail() };
+
+        return dbCurrentSantaUser.SentMessages
+            .AsNoTracking()
+            .Where(MessageExpressions.IsActive())
+            .Where(x => !x.ShowAsFromSanta || x.CanReply)
             .OrderByDescending(x => x.DateCreated)
             .AsQueryable()
-            .ProjectTo<T>(Mapper.ConfigurationProvider, new { CurrentSantaUserKey = dbSantaUser.SantaUserKey });
+            .ProjectTo<T>(Mapper.ConfigurationProvider, parameters);
     }
 
-    protected void AddPreviousMessages(IReadMessage message, Santa_User dbSantaUser, IEnumerable<Santa_Message>? allGroupMessages = null)
+    protected void AddPreviousMessages(IReadMessage message, Santa_User dbCurrentSantaUser, IEnumerable<Santa_Message>? allGroupMessages = null)
     {
-        List<Santa_Message> previousMessages = GetPreviousMessages(message.MessageKey, dbSantaUser, allGroupMessages);
+        List<Santa_Message> previousMessages = GetPreviousMessages(message.MessageKey, dbCurrentSantaUser, allGroupMessages);
+        object parameters = new { CurrentSantaUserKey = dbCurrentSantaUser.SantaUserKey, UserKeysForVisibleEmail = dbCurrentSantaUser.UserKeysForVisibleEmail() };
 
-        message.PreviousMessages = previousMessages
+        var previousReceivedMessages = previousMessages
+            .Where(x => x.SenderKey != dbCurrentSantaUser.SantaUserKey)
             .AsQueryable()
-            .ProjectTo<ISantaMessage>(Mapper.ConfigurationProvider, new { CurrentSantaUserKey = dbSantaUser.SantaUserKey })
+            .ProjectTo<ISantaMessage>(Mapper.ConfigurationProvider, new { parameters });
+
+        var previousSentMessages = previousMessages
+            .Where(x => x.SenderKey == dbCurrentSantaUser.SantaUserKey)
+            .AsQueryable()
+            .ProjectTo<IReadSentMessage>(Mapper.ConfigurationProvider, new { parameters });
+
+        message.PreviousMessages = previousReceivedMessages.Union(previousSentMessages)
             .OrderByDescending(x => x.Sent)
             .ToList();
     }
@@ -232,7 +252,9 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
         allGroupMessages ??= GetAllGroupMessages(dbSantaUser);
 
         List<Santa_Message> previousMessages = allGroupMessages
-            .Where(x => x.Replies.Any(y => y.MessageKey == messageKey))
+            .Where(x => x.Replies
+                .Where(MessageExpressions.IsActive())
+                .Any(y => y.MessageKey == messageKey))
             .ToList();
 
         var olderMessages = previousMessages;
@@ -252,13 +274,22 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
         return previousMessages.DistinctBy(x => x.MessageKey).ToList();
     }
 
-    protected void AddLaterMessages(IReadMessage message, Santa_User dbSantaUser, IEnumerable<Santa_Message>? allGroupMessages = null)
+    protected void AddLaterMessages(IReadMessage message, Santa_User dbCurrentSantaUser, IEnumerable<Santa_Message>? allGroupMessages = null)
     {
-        List<Santa_Message> laterMessages = GetLaterMessages(message.MessageKey, dbSantaUser, allGroupMessages);
+        List<Santa_Message> laterMessages = GetLaterMessages(message.MessageKey, dbCurrentSantaUser, allGroupMessages);
+        object parameters = new { CurrentSantaUserKey = dbCurrentSantaUser.SantaUserKey, UserKeysForVisibleEmail = dbCurrentSantaUser.UserKeysForVisibleEmail() };
 
-        message.LaterMessages = laterMessages
+        var laterReceivedMessages = laterMessages
+            .Where(x => x.SenderKey != dbCurrentSantaUser.SantaUserKey)
             .AsQueryable()
-            .ProjectTo<ISantaMessage>(Mapper.ConfigurationProvider, new { CurrentSantaUserKey = dbSantaUser.SantaUserKey })
+            .ProjectTo<ISantaMessage>(Mapper.ConfigurationProvider, new { parameters });
+
+        var laterSentMessages = laterMessages
+            .Where(x => x.SenderKey == dbCurrentSantaUser.SantaUserKey)
+            .AsQueryable()
+            .ProjectTo<IReadSentMessage>(Mapper.ConfigurationProvider, new { parameters });
+
+        message.LaterMessages = laterReceivedMessages.Union(laterSentMessages)
             .OrderByDescending(x => x.Sent)
             .ToList();
     }

@@ -1,10 +1,9 @@
 ﻿using Data.Entities.Shared;
-using Global.Abstractions.Shared;
 using Global.Settings;
 
 namespace Data.Entities.Santa;
 
-public class Santa_User : DeletableBaseEntity, IDeletableEntity, IEmailPreferences
+public class Santa_User : ArchivableBaseEntity
 {
     public Santa_User()
     {
@@ -54,22 +53,27 @@ public class Santa_User : DeletableBaseEntity, IDeletableEntity, IEmailPreferenc
     public virtual ICollection<Santa_Invitation> ReceivedInvitations { get; set; }
 
     public IList<string> GroupNames() => GiftingGroupLinks
-        .Where(x => x.DateArchived == null && x.DateDeleted == null)
+        .Where(GroupUserExpressions.IsActive(true))
         .Select(x => x.GiftingGroup.Name)
         .ToList();
 
     public IList<int> UserKeysForVisibleEmail() => SuggestedRelationships
-        .Where(x => x.Confirmed == true && x.RelationshipEnded == null && x.DateDeleted == null && x.DateArchived == null)
+        .Where(x => x.Confirmed == true)
+        .Where(PartnerLinkExpressions.IsActive(true))
+        .Where(PartnerLinkExpressions.ConfirmingUserIsActive())
         .Select(y => y.ConfirmingSantaUserKey)
         .Union(ConfirmingRelationships
-            .Where(x => x.RelationshipEnded == null && x.DateDeleted == null && x.DateArchived == null)
+            .Where(PartnerLinkExpressions.IsActive(true))
+            .Where(PartnerLinkExpressions.SuggestingUserIsActive())
             .Select(y => y.SuggestedBySantaUserKey))
         .Union(GiftingGroupLinks
-            .Where(x => x.DateArchived == null && x.DateDeleted == null)
+            .Where(GroupUserExpressions.IsActive(true))
             .Where(x => x.GroupAdmin)
             .SelectMany(y => y.GiftingGroup.Members)
-            .Select(z => z.SantaUserKey))
+                .Where(GroupUserExpressions.IsActive(false))
+                .Select(z => z.SantaUserKey))
         .Union(ReceivedInvitations
+            .Where(GroupInvitationExpressions.IsActive(true))
             .Select(x => x.FromSantaUserKey))
         .ToList();
 }

@@ -12,8 +12,7 @@ public sealed class ChangeRelationshipStatusCommand : BaseCommand<IChangeRelatio
 
     protected async override Task<ICommandResult<IChangeRelationshipStatus>> HandlePostValidation()
     {
-        Global_User? dbCurrentUser = GetCurrentGlobalUser(g => g.SantaUser,
-            g => g.SantaUser.SuggestedRelationships, g => g.SantaUser.ConfirmingRelationships);
+        Global_User? dbCurrentUser = GetCurrentGlobalUser(g => g.SantaUser, g => g.SantaUser!.SuggestedRelationships, g => g.SantaUser!.ConfirmingRelationships);
 
         if (dbCurrentUser.SantaUser == null)
         {
@@ -22,13 +21,17 @@ public sealed class ChangeRelationshipStatusCommand : BaseCommand<IChangeRelatio
 
         string? itemUserId = Item.GetStringUserId();
 
-        List<Santa_PartnerLink> dbPossibleRelationships = dbCurrentUser.SantaUser.SuggestedRelationships
-            .Where(x => x.DateArchived == null && x.DateDeleted == null
-                && x.ConfirmingSantaUser.GlobalUserId == itemUserId)
-            .Union(dbCurrentUser.SantaUser.ConfirmingRelationships
-                .Where(x => x.DateArchived == null && x.DateDeleted == null
-                    && x.SuggestedBySantaUser.GlobalUserId == itemUserId))
-            .ToList();
+        var dbSuggestedRelationships = dbCurrentUser.SantaUser.SuggestedRelationships
+            .Where(PartnerLinkExpressions.IsActive(false))
+            .Where(PartnerLinkExpressions.ConfirmingUserIsActive())
+            .Where(x => x.ConfirmingSantaUser.GlobalUserId == itemUserId);
+
+        var dbConfirmingRelationships = dbCurrentUser.SantaUser.ConfirmingRelationships
+            .Where(PartnerLinkExpressions.IsActive(false))
+            .Where(PartnerLinkExpressions.SuggestingUserIsActive())
+            .Where(x => x.SuggestedBySantaUser.GlobalUserId == itemUserId);
+
+        List<Santa_PartnerLink> dbPossibleRelationships = dbSuggestedRelationships.Union(dbConfirmingRelationships).ToList();
 
         Santa_PartnerLink? dbRelationship = dbPossibleRelationships.FirstOrDefault(x => x.PartnerLinkKey == Item.PartnerLinkKey);
 

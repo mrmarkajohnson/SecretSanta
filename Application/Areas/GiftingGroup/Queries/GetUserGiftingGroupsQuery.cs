@@ -11,21 +11,16 @@ public sealed class GetUserGiftingGroupsQuery : BaseQuery<IList<IUserGiftingGrou
 
     protected override Task<IList<IUserGiftingGroup>> Handle()
     {
-        Global_User dbCurrentUser = GetCurrentGlobalUser(g => g.SantaUser, g => g.SantaUser.GiftingGroupLinks);
+        Global_User dbCurrentUser = GetCurrentGlobalUser(g => g.SantaUser, g => g.SantaUser!.GiftingGroupLinks);
         IList<IUserGiftingGroup> userGroups = new List<IUserGiftingGroup>();
 
         if (dbCurrentUser?.SantaUser != null)
         {
-            ICollection<Santa_GiftingGroupUser> dbGroupLinks = dbCurrentUser.SantaUser.GiftingGroupLinks;
-
-            if (dbGroupLinks?.Any() == true)
-            {
-                userGroups = dbGroupLinks
-                    .Where(x => x.DateDeleted == null && x.GiftingGroup != null && x.GiftingGroup.DateDeleted == null)
-                    .AsQueryable()
-                    .ProjectTo<IUserGiftingGroup>(Mapper.ConfigurationProvider)
-                    .ToList();
-            }
+            userGroups = dbCurrentUser.SantaUser.GiftingGroupLinks
+                .Where(GroupUserExpressions.IsActive(true))
+                .AsQueryable()
+                .ProjectTo<IUserGiftingGroup>(Mapper.ConfigurationProvider)
+                .ToList();
         }
 
         return Result(userGroups);

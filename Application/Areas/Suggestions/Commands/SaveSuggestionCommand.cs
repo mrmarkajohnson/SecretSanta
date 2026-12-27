@@ -17,7 +17,7 @@ public sealed class SaveSuggestionCommand<TItem> : GiftingGroupYearBaseCommand<T
 
     protected async override Task<ICommandResult<TItem>> HandlePostValidation()
     {
-        Santa_User dbCurrentSantaUser = GetCurrentSantaUser(s => s.GiftingGroupLinks, s => s.Suggestions);
+        Santa_User dbCurrentSantaUser = GetCurrentSantaUser(s => s.Suggestions);
         Santa_Suggestion? dbSuggestion = null;
 
         if (Item.SuggestionKey > 0)
@@ -67,6 +67,7 @@ public sealed class SaveSuggestionCommand<TItem> : GiftingGroupYearBaseCommand<T
                 if (link.ApplyToGroup)
                 {
                     Santa_YearGroupUser? dbYearGroupUser = dbSantaUser.GiftingGroupYears
+                        .Where(YearGroupUserExpressions.IsActive(false))
                         .FirstOrDefault(x => x.YearGroupUserKey == link.YearGroupUserKey);
 
                     if (dbYearGroupUser == null)
@@ -87,9 +88,9 @@ public sealed class SaveSuggestionCommand<TItem> : GiftingGroupYearBaseCommand<T
                     MessageGifter(dbSantaUser, dbYearGroupUser);
                 }
             }
-            else if (link.ApplyToGroup && dbLink.DateDeleted != null)
+            else if (link.ApplyToGroup && (dbLink.DateDeleted != null || dbLink.DateArchived != null))
             {
-                dbLink.DateDeleted = null;
+                dbLink.DateDeleted = dbLink.DateArchived = null;
                 MessageGifter(dbSantaUser, dbLink.YearGroupUser);
             }
             else if (!link.ApplyToGroup)

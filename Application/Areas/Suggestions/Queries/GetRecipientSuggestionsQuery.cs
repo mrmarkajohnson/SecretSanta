@@ -21,22 +21,26 @@ public sealed class GetRecipientSuggestionsQuery : BaseQuery<IQueryable<ISuggest
         Santa_User dbCurrentSantaUser = GetCurrentSantaUser(s => s.GiftingGroupLinks, s => s.GiftingGroupYears);
 
         Santa_GiftingGroup dbGroup = dbCurrentSantaUser.GiftingGroupLinks
-            .Where(x => x.DateDeleted == null && x.DateArchived == null)
+            .AsNoTracking()
+            .Where(GroupUserExpressions.IsActive(true))
             .Select(x => x.GiftingGroup)
-            .Where(y => y.DateDeleted == null && y.DateArchived == null)
             .FirstOrDefault(y => y.GiftingGroupKey == GiftingGroupKey)
         ?? throw new NotFoundException("Group");
 
         Guid userId = UserHelper.GetGlobalUserId(HashedUserId) ?? new Guid();
 
         var dbYearGroupUser = dbGroup.Years
+            .AsNoTracking()
+            .Where(GroupYearExpressions.IsActive(false))
             .Where(x => x.CalendarYear == CalendarYear)
             .SelectMany(x => x.Users)
-            .FirstOrDefault(y => y.SantaUser.GlobalUserId == userId.ToString())
+                .Where(YearGroupUserExpressions.IsActive(true))
+                .FirstOrDefault(y => y.SantaUser.GlobalUserId == userId.ToString())
         ?? throw new NotFoundException("User");
 
         var dbSuggestions = dbYearGroupUser.Suggestions
-           .Where(x => x.DateDeleted == null && x.DateArchived == null)           
+           .AsNoTracking()
+           .Where(SuggestionLinkExpressions.IsActive(false))           
            .Select(x => x.Suggestion)
            .AsQueryable()
            .ProjectTo<ISuggestionBase>(Mapper.ConfigurationProvider);

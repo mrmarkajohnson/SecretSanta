@@ -19,7 +19,7 @@ public sealed class AddGroupDetailsForJoinerAction : BaseAction<IJoinGiftingGrou
 
         if (Item.GiftingGroupKey > 0)
         {
-            dbGiftingGroup = DbContext.Santa_GiftingGroups.Where(x => x.GiftingGroupKey == Item.GiftingGroupKey).FirstOrDefault();
+            dbGiftingGroup = DbContext.Santa_GiftingGroups.FirstOrDefault(x => x.GiftingGroupKey == Item.GiftingGroupKey);
 
             if (dbGiftingGroup?.Name != Item.Name || dbGiftingGroup?.JoinerToken != Item.JoinerToken) // held on to an old ID?
             {
@@ -31,6 +31,7 @@ public sealed class AddGroupDetailsForJoinerAction : BaseAction<IJoinGiftingGrou
         if (dbGiftingGroup == null)
         {
             dbGiftingGroup = DbContext.Santa_GiftingGroups
+                .Where(GroupExpressions.IsActive())
                 .FirstOrDefault(x => x.Name == Item.Name && x.JoinerToken == Item.JoinerToken);
         }
 
@@ -42,7 +43,7 @@ public sealed class AddGroupDetailsForJoinerAction : BaseAction<IJoinGiftingGrou
         Santa_User dbCurrentSantaUser = GetCurrentSantaUser(s => s.GiftingGroupLinks);
 
         var existingGroupLinks = dbCurrentSantaUser.GiftingGroupLinks
-            .Where(x => x.DateDeleted == null && x.GiftingGroup.DateDeleted == null)
+            .Where(GroupUserExpressions.IsActive(true))
             .Where(x => x.GiftingGroupKey == dbGiftingGroup.GiftingGroupKey);
 
         Item.GiftingGroupKey = dbGiftingGroup.GiftingGroupKey;
@@ -55,7 +56,7 @@ public sealed class AddGroupDetailsForJoinerAction : BaseAction<IJoinGiftingGrou
         }
 
         var previousApplications = dbCurrentSantaUser.GiftingGroupApplications
-            .Where(x => x.DateDeleted == null && x.GiftingGroup.DateDeleted == null)
+            .Where(GroupApplicationExpressions.IsActive(true))
             .Where(x => x.GiftingGroupKey == dbGiftingGroup.GiftingGroupKey)
             .ToList();
 

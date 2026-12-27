@@ -91,9 +91,8 @@ public sealed class HomeController : BaseController
     {
         try
         {
-            IReadMessage message = await Send(new ViewSentMessageQuery(messageKey));
-            var model = Mapper.Map<ReadMessageVm>(message);
-            model.IsSentMessage = true; // just in case
+            IReadSentMessage message = await Send(new ViewSentMessageQuery(messageKey));
+            var model = Mapper.Map<ReadSentMessageVm>(message);
             return PartialView("_ViewMessageModal", model);
         }
         catch (NotFoundException ex)
@@ -108,6 +107,17 @@ public sealed class HomeController : BaseController
         WriteMessageVm model = await GetSendMessageModel(giftingGroupKey);
         model.ReturnUrl = Url.Action(nameof(SentMessages));
         return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> MessageGiftRecipient(int giftingGroupKey, int? calendarYear)
+    {
+        WriteMessageVm model = await GetSendMessageModel(giftingGroupKey);
+        model.CalendarYear = calendarYear ?? CurrentYear;
+        model.RecipientType = MessageRecipientType.GiftRecipient;
+
+        model.ReturnUrl = Url.Action(nameof(SentMessages));
+        return View(nameof(WriteMessage), model);
     }
 
     private async Task<WriteMessageVm> GetSendMessageModel(int? giftingGroupKey)

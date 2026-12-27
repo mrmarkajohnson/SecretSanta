@@ -158,6 +158,12 @@
                                 </div>
                             </div>
 
+                            <div>
+                                <a asp-area="@AreaNames.Messages" asp-controller="Home" asp-action="MessageGiftRecipient" asp-route-giftingGroupKey="@Model.GiftingGroupKey" asp-route-calendarYear="@Model.CalendarYear">
+                                    Message @Model.Recipient.DisplayFirstName() (from 'Santa')
+                                </a>
+                            </div>
+
                             <p class="mt-3 mb-4">You can manage your own suggestions using the links below.</p>
                         </div>
                     </div>
