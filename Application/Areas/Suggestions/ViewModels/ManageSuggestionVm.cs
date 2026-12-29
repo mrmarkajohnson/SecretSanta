@@ -16,6 +16,8 @@ public sealed class ManageSuggestionVm : ManageSuggestion, IOptionalModalFormVm
         set => Priority = value ?? 0;
     }
 
+    public required string Action { get; set; }
+
     public string? ReturnUrl { get; set; }
     public string SubmitButtonText { get; set; } = "Save";
     public string SubmitButtonIcon { get; set; } = "fa-save";

@@ -635,10 +635,15 @@ function initThinking() {
             let submitButton = null;
 
             form.addEventListener('submit', function (e) {
+                submitButton = e.currentTarget;
 
-                if (typeof $.fn.valid != 'function' || $form.valid()) {
-                    submitButton = e.currentTarget;
-                    submitButton.setAttribute('disabled', 'disabled');
+                if (submitButton.getAttribute('disabled'))
+                    return;
+
+                submitButton.setAttribute('disabled', 'disabled');
+                preventDoubleClick(submitButton);
+
+                if (typeof $.fn.valid != 'function' || $form.valid()) {                    
                     showThinkingAnimation(thinkingSection, submitButton);
                 }
             }, { passive: true });
@@ -663,10 +668,21 @@ function clearThinkingElements(thinkingSection, submitButton) {
     if (submitTimer) {
         clearTimeout(submitTimer);
     }
+
     thinkingSection.style.display = "none";
+
     if (submitButton) {
         submitButton.removeAttribute('disabled');
     }
+}
+
+function preventDoubleClick(submitButton) {
+    submitButton.addEventListener('click', function (e) {
+        if (submitButton.getAttribute('disabled')) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+        }
+    });
 }
 
 async function selectUser(radio, url) {

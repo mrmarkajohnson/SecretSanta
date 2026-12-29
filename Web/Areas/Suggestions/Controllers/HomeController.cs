@@ -40,7 +40,9 @@ public sealed class HomeController : BaseController
     public async Task<IActionResult> AddSuggestion(int? giftingGroupKey = null)
     {
         var suggestion = await Send(new ManageSuggestionQuery(null, giftingGroupKey));
-        var model = Mapper.Map<ManageSuggestionVm>(suggestion);
+
+        var model = new ManageSuggestionVm { Action = nameof(AddSuggestion) }; 
+        Mapper.Map(suggestion, model);
         model.Priority = 3;
         model.ReturnUrl = Url.Action(nameof(Index));
 
@@ -50,18 +52,31 @@ public sealed class HomeController : BaseController
         return View("ManageSuggestion", model);
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddSuggestion(ManageSuggestionVm model)
+    {
+        return await SaveSuggestion(model);
+    }
+
     [HttpGet]
     public async Task<IActionResult> EditSuggestion(int suggestionKey)
     {
         var suggestion = await Send(new ManageSuggestionQuery(suggestionKey, null));
-        var model = Mapper.Map<ManageSuggestionVm>(suggestion);
+        var model = new ManageSuggestionVm { Action = nameof(EditSuggestion) };
+        Mapper.Map(suggestion, model);
         model.IsModal = true;
         return PartialView("_ManageSuggestionModal", model);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveSuggestion(ManageSuggestionVm model)
+    public async Task<IActionResult> EditSuggestion(ManageSuggestionVm model)
+    {
+        return await SaveSuggestion(model);
+    }
+
+    private async Task<IActionResult> SaveSuggestion(ManageSuggestionVm model)
     {
         ModelState.Clear();
         bool update = model.SuggestionKey > 0;
