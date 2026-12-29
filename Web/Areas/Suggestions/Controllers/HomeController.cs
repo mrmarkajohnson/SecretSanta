@@ -81,7 +81,7 @@ public sealed class HomeController : BaseController
         ModelState.Clear();
         bool update = model.SuggestionKey > 0;
 
-        var yearGroupUrl = GetFullUrl<ParticipateController>(nameof(ParticipateController.Year), AreaNames.GiftingGroup, new { giftingGroupKey = 0 });
+        string yearGroupUrl = GetYearGroupUrl();
         var commandResult = await Send(new SaveSuggestionCommand<ManageSuggestionVm>(model, yearGroupUrl), new ManageSuggestionVmValidator());
 
         if (commandResult.Success)
@@ -114,7 +114,13 @@ public sealed class HomeController : BaseController
     [HttpPost]
     public async Task<IActionResult> DeleteSuggestion(int suggestionKey)
     {
-        var commandResult = await Send(new DeleteSuggestionCommand(suggestionKey), null);
+        string yearGroupUrl = GetYearGroupUrl();
+        var commandResult = await Send(new DeleteSuggestionCommand(suggestionKey, yearGroupUrl), null);
         return SuccessOrFailureMessage(commandResult, "Suggestion deleted succesfully.");
+    }
+
+    private string GetYearGroupUrl()
+    {
+        return GetFullUrl<ParticipateController>(nameof(ParticipateController.Year), AreaNames.GiftingGroup, new { giftingGroupKey = 0 });
     }
 }
