@@ -219,7 +219,6 @@ public abstract class GetMessagesBaseQuery<TItem> : BaseQuery<TItem>
         object parameters = new { CurrentSantaUserKey = dbCurrentSantaUser.SantaUserKey, UserKeysForVisibleEmail = dbCurrentSantaUser.UserKeysForVisibleEmail() };
 
         return dbCurrentSantaUser.SentMessages
-            .AsNoTracking()
             .Where(MessageExpressions.IsActive())
             .Where(x => !x.ShowAsFromSanta || x.CanReply)
             .OrderByDescending(x => x.DateCreated)

@@ -21,7 +21,6 @@ public sealed class GetRecipientSuggestionsQuery : BaseQuery<IQueryable<ISuggest
         Santa_User dbCurrentSantaUser = GetCurrentSantaUser(s => s.GiftingGroupLinks, s => s.GiftingGroupYears);
 
         Santa_GiftingGroup dbGroup = dbCurrentSantaUser.GiftingGroupLinks
-            .AsNoTracking()
             .Where(GroupUserExpressions.IsActive(true))
             .Select(x => x.GiftingGroup)
             .FirstOrDefault(y => y.GiftingGroupKey == GiftingGroupKey)
@@ -30,7 +29,6 @@ public sealed class GetRecipientSuggestionsQuery : BaseQuery<IQueryable<ISuggest
         Guid userId = UserHelper.GetGlobalUserId(HashedUserId) ?? new Guid();
 
         var dbYearGroupUser = dbGroup.Years
-            .AsNoTracking()
             .Where(GroupYearExpressions.IsActive(false))
             .Where(x => x.CalendarYear == CalendarYear)
             .SelectMany(x => x.Users)
@@ -39,7 +37,6 @@ public sealed class GetRecipientSuggestionsQuery : BaseQuery<IQueryable<ISuggest
         ?? throw new NotFoundException("User");
 
         var dbSuggestions = dbYearGroupUser.Suggestions
-           .AsNoTracking()
            .Where(SuggestionLinkExpressions.IsActive(false))           
            .Select(x => x.Suggestion)
            .AsQueryable()

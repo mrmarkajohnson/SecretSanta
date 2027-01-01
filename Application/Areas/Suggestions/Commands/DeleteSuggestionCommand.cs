@@ -50,7 +50,6 @@ public sealed class DeleteSuggestionCommand : BaseCommand<int>
     private void HandleGroupLinks(Santa_User dbSantaUser, Santa_Suggestion dbSuggestion)
     {
         var dbLinks = dbSuggestion.YearGroupUserLinks
-            .AsNoTracking()
             .Where(SuggestionLinkExpressions.IsActive(false))
             .ToList();
 
